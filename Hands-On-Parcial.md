@@ -1,0 +1,3 @@
+- wiki: detalhes da implem do serviço
+- wiki: detalhes da implem do not. manager
+- wiki: cronograma detalhado.
