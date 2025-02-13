@@ -238,5 +238,6 @@ Após realizarmos a criação do serviço Dummy, necessitávamos usá-lo quando 
          }
 
 ```
-E então chamamos dentro do método postNotification()
+E então chamamos dentro do método postNotification(). A implementação está mais detalhada está [aqui](https://github.com/wasp-lahis/DevTITANS-Hands-On-AOSP/tree/feat/service/aosp)
+
 
