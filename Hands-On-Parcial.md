@@ -241,3 +241,78 @@ Após realizarmos a criação do serviço Dummy, necessitávamos usá-lo quando 
 E então chamamos dentro do método postNotification(). A implementação está mais detalhada está [aqui](https://github.com/wasp-lahis/DevTITANS-Hands-On-AOSP/tree/feat/service/aosp)
 
 
+# Adição de Novo Tile: **LLMNotification**
+
+Para estender as funcionalidades do sistema, foi adicionado um novo Tile chamado LLMNotification dentro da classe DevelopmentTiles. Esse Tile permite alternar um estado específico no sistema utilizando as propriedades do Android (SystemProperties). Abaixo, detalhamos a implementação e sua configuração no manifest.
+
+# Implementação do Tile
+A implementação do Tile foi realizada na classe LLMNotification, que herda de DevelopmentTiles. Esse Tile permite alternar um estado de notificação específico através de um Quick Settings Tile, utilizando a propriedade LLM_NOTIFICACAO para armazenar o estado.
+
+`public static class LLMNotification extends DevelopmentTiles {`
+    `private static final int SETTING_VALUE_ON = 1;`
+    `private static final int SETTING_VALUE_OFF = 0;`
+    `private Context mContext;`
+    `@Override`
+    `public void onCreate() {`
+        `Log.d(LLM_NOTIFICACAO, "Ölaaaa");`
+        `super.onCreate();`
+        `mContext = getApplicationContext();`
+    `}`
+
+    `@Override`
+    `protected boolean isEnabled() {`
+        `final String value = SystemProperties.get(LLM_NOTIFICACAO);`
+        `return value.equals("1");`
+    `}`
+
+    @Override
+    protected void setIsEnabled(boolean isEnabled) {
+        SystemProperties.set(LLM_NOTIFICACAO, isEnabled ? "1" : "0");
+    }
+}
+
+# Explicação do Código
+
+**onCreate():** Método chamado na inicialização do Tile. Ele registra um log para depuração e obtém o contexto da aplicação.
+**isEnabled():** Verifica o estado atual da propriedade LLM_NOTIFICACAO. Retorna true se o valor for "1", indicando que o Tile está ativo.
+**setIsEnabled(boolean isEnabled):** Define o estado do Tile. Se isEnabled for true, define a propriedade como "1", ativando o Tile; caso contrário, define como "0", desativando-o.
+
+Essa abordagem utiliza SystemProperties, permitindo a alternância de estados de maneira eficiente e rápida, sem a necessidade de armazenar dados em SharedPreferences ou banco de dados.
+
+# Registro no Manifest
+Para que o novo Tile seja reconhecido pelo sistema como um Quick Settings Tile, ele foi registrado no arquivo AndroidManifest.xml com as permissões e configurações adequadas.
+
+<service
+    android:name=".development.qstile.DevelopmentTiles$LLMNotification"
+    android:label="LLM Resumo"
+    android:icon="@drawable/tile_icon_show_taps"
+    android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+    android:exported="true"
+    android:enabled="false">
+    <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+    </intent-filter>
+    <meta-data 
+        android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+        android:value="true"/>
+</service>
+
+
+# Explicação do Manifest
+
+* **android:name:** Especifica a classe que implementa o Tile (LLMNotification).
+* **android:label:** Define o nome exibido no Quick Settings como "LLM Resumo".
+* **android:icon:** Define o ícone do Tile utilizando um recurso de drawable (tile_icon_show_taps).
+* **android:permission:** Requer a permissão BIND_QUICK_SETTINGS_TILE para permitir que o Tile seja adicionado no Quick Settings.
+* **android:exported:** Define como true para que o Tile possa ser acessado pelo sistema.
+* **android:enabled:** Inicialmente definido como false, o Tile só será ativado quando necessário.
+* **intent-filter:** Especifica a ação QS_TILE, indicando que esse serviço é um Quick Settings Tile.
+* **meta-data:** Define que o Tile é "toggleable", permitindo alternar seu estado diretamente no Quick Settings.
+
+# Resumo
+
+Esse novo **Tile(LLMNotification)**  foi adicionado para oferecer um controle rápido e fácil de um estado específico do sistema utilizando SystemProperties. Com essa abordagem, o estado é armazenado de maneira eficiente e acessível através do Quick Settings Tile, proporcionando uma experiência de usuário prática e responsiva.
+
+Essa implementação pode ser estendida para outros Tiles no futuro, seguindo a mesma estrutura e utilizando DevelopmentTiles como base.
+
+
