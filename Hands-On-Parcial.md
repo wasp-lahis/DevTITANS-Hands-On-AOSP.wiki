@@ -48,8 +48,9 @@ interface IWaspService {
     // Método para limpar o cache de textos modificados
     void clearModifiedTexts();
 }
+```
 
-Posteriormente realizamos a implementação dos métodos na classe WaspService, no path 
+Posteriormente realizamos a implementação dos métodos na classe WaspService, no path aosp/frameworks/base/services/core/java/com/android/server/notification/devtitans/WaspService.java. Aqui a lógica é usar o método modifynotification dentro da classe NotificationManagerService para alterar as notificações e salvar na cache, o get é pra ser usado na SystemUi para realizar o set do texto modificado na hora que a notificação é colapsada.
 
 ```java
 
@@ -93,7 +94,148 @@ public class WaspService extends IWaspService.Stub {
     }
 
 }
+```
+A classe gerenciadora coordena a comunicação entre clientes e a implementação do serviço, e é responsável por:
 
-## Implementação do Notification Manager
+* Gerenciar o ciclo de vida do serviço
+* Controlar a inicialização
+* Atua como intermediária entre clientes e implementação
+
+Nossa implementação está feita em aosp/frameworks/base/core/java/android/app/devtitans/WaspManager.java
+
+```java
+package android.app.devtitans;
+
+import android.content.Context;
+import android.os.devtitans.IWaspService;
+import android.os.RemoteException;
+import android.os.ServiceManager;
+import android.util.Log;
+import android.annotation.Nullable;
+import android.annotation.NonNull;
+
+public class WaspManager {
+    private static final String TAG = "WaspManager";
+
+    public static final String SERVICE_NAME = Context.WASP_SERVICE;
+
+    private final Context mContext;
+    private final IWaspService mService;
+    
+    /** @hide */
+    public WaspManager(@NonNull Context context, @NonNull IWaspService service) {
+        mContext = context;
+        mService = service;
+    }
+    
+    @Nullable
+    public String modifyNotificationText(@NonNull String appName, @NonNull String originalText) {
+        try {
+            return mService.modifyNotificationText(appName, originalText);
+        } catch (RemoteException e) {
+            Log.e(TAG, "Failed to modify notification text", e);
+            return originalText;
+        }
+    }
+    @Nullable
+    public String getModifiedText(@NonNull String appName) {
+        try {
+            return mService.getModifiedText(appName);
+        } catch (RemoteException e) {
+            Log.e(TAG, "Failed to get modified text", e);
+            return null;
+        }
+    }
+
+    public boolean hasModifiedText(@NonNull String appName) {
+        try {
+            return mService.hasModifiedText(appName);
+        } catch (RemoteException e) {
+            Log.e(TAG, "Failed to check modified text", e);
+            return false;
+        }
+    }
+    
+    public void clearModifiedTexts() {
+        try {
+            mService.clearModifiedTexts();
+        } catch (RemoteException e) {
+            Log.e(TAG, "Failed to clear modified texts", e);
+        }
+    }
+
+    /** 
+     * Pegando a interface WaspService do system service manager
+     * @hide
+    */
+    public static IWaspService getService() {
+        return IWaspService.Stub.asInterface(ServiceManager.getService(SERVICE_NAME));
+    }
+}
+```
+E através do SystemServer chegamos ao ponto de entrada para inicialização e lançamentos dos serviços 
+
+```java
+        t.traceBegin("StartWaspService");
+         try {
+             WaspService service = new WaspService();
+             ServiceManager.addService(Context.WASP_SERVICE, service);
+             if (ServiceManager.getService(Context.WASP_SERVICE) == null) {
+                 throw new RuntimeException("WaspService registration failed");
+             }
+             Slog.i(TAG, "WaspService started successfully");
+         } catch(Throwable e) {
+             Slog.e(TAG, "Failed starting WaspService", e);
+         }
+         t.traceEnd()
+```
+Além disso também precisamos registrar o serviço no SystemServiceRegistry:
+
+```java
+         registerService(Context.WASP_SERVICE, WaspManager.class,
+             new CachedServiceFetcher<WaspManager>(){
+                 @Override
+                 public WaspManager createService(ContextImpl ctx) throws ServiceNotFoundException {
+                     Log.d(TAG, "Wasp Service in service registry");
+                     IBinder binder = ServiceManager.getService(Context.WASP_SERVICE);
+                     IWaspService service = IWaspService.Stub.asInterface(binder);
+                     Log.d(TAG, "calling manager constructor service");
+                     return new WaspManager(ctx,service);
+                 }
+             });
+```
+Por fim modificamos os arquivos de política de segurança, os quais garantem o controle de acsso, para isso modificamos o service_contexts e o service.te, adicionando o nosso servicó
 
 
+
+## Integração do Notification Manager
+
+Após realizarmos a criação do serviço Dummy, necessitávamos usá-lo quando a notificação é criada, e para isso modificamos a classe aosp/frameworks/base/services/core/java/com/android/server/notification/NotificationManagerService.java. 
+
+```java
+/*Método auxiliar para o usar o serviço, o qual vai apenas realizar a alteração do Texto e depois salvar na cache */
+         private void modifyNotificationWithWaspService(StatusBarNotification n, Notification notification, boolean isCallNotificationAndCorrectStyle) {
+ 
+             Context context = NotificationManagerService.this.getContext();
+             if(mWaspManager == null){
+                 mWaspManager = context.getSystemService(WaspManager.class);
+             }
+             
+             try{
+                 Bundle extras = notification.extras;
+                 String appName = n.getPackageName();
+                 
+                 if(extras.containsKey(Notification.EXTRA_TEXT)){
+                     String originalText = extras.getString(Notification.EXTRA_TEXT);
+                     String modifiedText = mWaspManager.modifyNotificationText(appName, originalText);
+ 
+                 }
+                 extras.putBoolean("modified_by_wasp", true);
+             } catch(Exception e){
+                 Slog.e(TAG, "Erro ao modificar notificação com WaspService: " + e.getMessage());
+             }
+ 
+         }
+
+```
+E então chamamos dentro do método postNotification()
