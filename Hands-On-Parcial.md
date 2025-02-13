@@ -24,6 +24,76 @@ Dividimos a equipe em três principais frentes:
 
 # Codificação
 ## Implementação do Serviço
+
+Para a implementação do Service, precisávamos criar todos os códigos para o fluxo correto. Para tanto realizamos primeiro a criação da interface AIDL. No seguinte path : aosp/frameworks/base/core/java/android/os/devtitans/IWaspService.aidl
+
+```java
+
+package android.os.devtitans;
+
+/**
+    * @hide
+    */
+
+interface IWaspService {
+    // Método para modificar o texto da notificação
+    String modifyNotificationText(String appName, String originalText);
+    
+    // Método para obter o texto modificado
+    String getModifiedText(String appName);
+    
+    // Método para verificar se existe texto modificado para um pacote
+    boolean hasModifiedText(String appName);
+    
+    // Método para limpar o cache de textos modificados
+    void clearModifiedTexts();
+}
+
+Posteriormente realizamos a implementação dos métodos na classe WaspService, no path 
+
+```java
+
+package com.android.server.notification.devtitans;
+
+import android.os.devtitans.IWaspService;
+import android.util.Log;
+import java.util.HashMap;
+import java.util.Map;
+
+
+public class WaspService extends IWaspService.Stub {
+    private static final String TAG = "WaspService:";
+    private Map<String, String> modifiedTexts;
+
+    public WaspService() {
+        modifiedTexts = new HashMap<>();
+        Log.d(TAG, "WaspService iniciado");
+    }
+
+    @Override
+    public String modifyNotificationText(String appName, String originalText) {
+        String modifiedText = "DevTitans: " + originalText;
+        modifiedTexts.put(appName, modifiedText);
+        return modifiedText;
+    }
+    
+    @Override
+    public String getModifiedText(String appName) {
+        return modifiedTexts.get(appName);
+    }
+    
+    @Override
+    public boolean hasModifiedText(String appName) {
+        return modifiedTexts.containsKey(appName);
+    }
+    
+    @Override
+    public void clearModifiedTexts() {
+        modifiedTexts.clear();
+    }
+
+}
+
 ## Implementação do Notification Manager
 
 
